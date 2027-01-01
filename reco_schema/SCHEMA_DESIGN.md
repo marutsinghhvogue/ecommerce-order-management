@@ -1,24 +1,26 @@
 # Reconciliation Revamp (Phase 1): MongoDB schema design
 
-Source: `Reconciliation_Revamp_PRD.md` v0.4 (epic AUT-8133). Code: `schema.py` (validators, indexes, `init_db`), `examples.py` (reference queries and an Accept write), `test_schema.py` (tested on MongoDB 7.0.14, single-node replica set: 9 of 9 pass).
+Source: `Reconciliation_Revamp_PRD.md` v0.4 (epic AUT-8133). Code: the `schema/` package (validators, indexes, `init_db`; one module per collection, see §1), `examples.py` (reference queries and an Accept write), `test_schema.py` (tested on MongoDB 7.0.14, single-node replica set: 9 of 9 pass).
 
 > **Status: proposal.** Nothing has been applied to any shared database. The two structural choices (separate link/group records, and result generations) are recorded as decisions that need sign-off before migration work starts.
 
 ## 1. Collections at a glance
 
-| # | Collection | One document = | Main PRD tasks |
-|---|---|---|---|
-| 1 | `reconciliations` | One reconciliation's set-up, schedule and run state | 2, 5, 6, 8, 10, 11, 12 |
-| 2 | `recon_runs` | One run, with a copy of the set-up it ran with | 6, 10, 11, 12 |
-| 3 | `recon_documents` | One source document (one side) in one result generation; this is the row users see | 1, 2, 6, 7, 8, 13, 14 |
-| 4 | `recon_groups` | An invoice plus its notes on one side | 3 |
-| 5 | `recon_links` | A pair or linked set (1:1, 1:many, many:many): system pairs, forced matches, debit-note and cross-year pairs | 1, 2, 3, 13 |
-| 6 | `recon_history` | One append-only entry, either per document or for the reconciliation | 4, 5, 8 |
-| 7 | `recon_group_suggestions` | One suggested group-and-link | 3 |
-| 8 | `recon_reports` | One report job, with its retry attempts | 1, 9 |
-| 9 | `recon_bulk_jobs` | One bulk action, upload, delete or period release | 1, 2, 3, 5, 11, 14 |
-| 10 | `recon_user_prefs` | One user's server-side preferences per recon type | 7, 10 |
-| 11 | `recon_summary_cache` | Optional cached Summary for one recon, generation and filter set (expires after 24 h) | 10 |
+| # | Collection | Module | One document = | Main PRD tasks |
+|---|---|---|---|---|
+| 1 | `reconciliations` | `schema/reconciliations.py` | One reconciliation's set-up, schedule and run state | 2, 5, 6, 8, 10, 11, 12 |
+| 2 | `recon_runs` | `schema/runs.py` | One run, with a copy of the set-up it ran with | 6, 10, 11, 12 |
+| 3 | `recon_documents` | `schema/documents.py` | One source document (one side) in one result generation; this is the row users see | 1, 2, 6, 7, 8, 13, 14 |
+| 4 | `recon_groups` | `schema/groups.py` | An invoice plus its notes on one side | 3 |
+| 5 | `recon_links` | `schema/links.py` | A pair or linked set (1:1, 1:many, many:many): system pairs, forced matches, debit-note and cross-year pairs | 1, 2, 3, 13 |
+| 6 | `recon_history` | `schema/history.py` | One append-only entry, either per document or for the reconciliation | 4, 5, 8 |
+| 7 | `recon_group_suggestions` | `schema/suggestions.py` | One suggested group-and-link | 3 |
+| 8 | `recon_reports` | `schema/reports.py` | One report job, with its retry attempts | 1, 9 |
+| 9 | `recon_bulk_jobs` | `schema/bulk_jobs.py` | One bulk action, upload, delete or period release | 1, 2, 3, 5, 11, 14 |
+| 10 | `recon_user_prefs` | `schema/user_prefs.py` | One user's server-side preferences per recon type | 7, 10 |
+| 11 | `recon_summary_cache` | `schema/summary_cache.py` | Optional cached Summary for one recon, generation and filter set (expires after 24 h) | 10 |
+
+Each module holds its collection name, `*_SCHEMA` validator and `*_INDEXES`. Shared pieces live in `schema/enums.py` (value sets) and `schema/fields.py` (building blocks such as `AMOUNTS` and `ROW_STATE`); `schema/registry.py` has `COLLECTIONS` and `init_db`. `schema/__init__.py` re-exports everything, so `import schema as S` works as before. Apply with `MONGO_URI=... python -m schema`.
 
 ```
 reconciliations 1─* recon_runs

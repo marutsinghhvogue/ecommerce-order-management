@@ -1,4 +1,4 @@
-"""Reference queries/writes on top of schema.py. Not production code - shows intended usage."""
+"""Reference queries/writes on top of the schema package (schema/). Not production code - shows intended usage."""
 from __future__ import annotations
 
 import uuid
