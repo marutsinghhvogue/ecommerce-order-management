@@ -11,6 +11,14 @@ from pymongo.database import Database
 import schema as S
 
 
+# Pending for this month appears only once the recon has run in this many
+# distinct months (FR-6.2, AC-6.1/AC-6.2, decision D3).
+MIN_RUN_MONTHS_FOR_PENDING_FILTER = 2
+
+# Credit notes reduce tax in Summary totals; every other document type adds (EX-10.6).
+CREDIT_NOTE_SIGN, DEFAULT_SIGN = -1, 1
+
+
 def _now():
     return datetime.now(UTC)
 
@@ -23,7 +31,7 @@ def base_filter(recon: dict, pending_for_month: bool = False) -> dict:
     Matched rows with no month stay visible (FR-6.9 / AC-6.17).
     """
     f: dict = {"recon_id": recon["_id"], "gen": recon["active_gen"], "bucket": {"$ne": S.Bucket.EXCLUDED}}
-    if pending_for_month and len(recon.get("run_months", [])) >= 2:
+    if pending_for_month and len(recon.get("run_months", [])) >= MIN_RUN_MONTHS_FOR_PENDING_FILTER:
         hidden_actions = [S.ItcAction.ACCEPT.value]
         if recon["recon_type"] == S.ReconType.IMS_PR:
             hidden_actions.append(S.ItcAction.NO_ACTION.value)  # FR-6.10 (to confirm)
@@ -39,7 +47,8 @@ def base_filter(recon: dict, pending_for_month: bool = False) -> dict:
 def summary(db: Database, recon: dict, pending_for_month: bool = False) -> list[dict]:
     """Summary rows (FR-10.9/10.10): each side counts only its own documents.
     Credit notes subtract from tax (EX-10.6). Grouped/linked members count individually."""
-    sign = {"$cond": [{"$eq": ["$key.doc_type", S.DocType.CREDIT_NOTE.value]}, -1, 1]}
+    sign = {"$cond": [{"$eq": ["$key.doc_type", S.DocType.CREDIT_NOTE.value]},
+                      CREDIT_NOTE_SIGN, DEFAULT_SIGN]}
     pipeline = [
         {"$match": base_filter(recon, pending_for_month)},
         {"$group": {
