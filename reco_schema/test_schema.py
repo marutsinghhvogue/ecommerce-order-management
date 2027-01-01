@@ -11,6 +11,7 @@ import pytest
 from bson import Decimal128, ObjectId
 from pymongo.errors import DuplicateKeyError, WriteError
 
+import examples as E
 import schema as S
 
 NOW = datetime.now(UTC)
@@ -142,12 +143,14 @@ def test_history_entry(db):
         db[S.HISTORY].insert_one({"org_id": "org1", "recon_id": ObjectId(), "scope": "document"})
 
 
-def test_examples_summary_pending_and_accept(db):
-    import examples as E
+@pytest.fixture
+def seeded(db):
+    """A recon that has run in Aug and Sep 2026, with four documents:
+    A matched in Aug and accepted (hidden by Pending), B matched in Aug but still
+    pending (shown), C missing (shown), X excluded (never shown or counted)."""
     r = recon(run_months=[202608, 202609], latest_run_month=202609, active_gen=1)
     rid = db[S.RECONCILIATIONS].insert_one(r).inserted_id
     r["_id"] = rid
-    # A: matched Aug + accepted (hidden); B: matched Aug, pending (shown); C: missing (shown)
     db[S.DOCUMENTS].insert_many([
         doc(rid, no="A", bucket="matched", sub_type="exact_match", match_type="exact_match",
             itc_action="accept", matched_in=202608),
@@ -156,21 +159,42 @@ def test_examples_summary_pending_and_accept(db):
         doc(rid, side="books", no="C"),
         doc(rid, no="X", bucket="excluded", sub_type="excluded", excluded_reason="user_rejected"),
     ])
-    seen = {d["doc_no"] for d in db[S.DOCUMENTS].find(E.base_filter(r, pending_for_month=True))}
+    return r
+
+
+def _require_replica_set(db):
+    if db.client.admin.command("hello").get("setName") is None:
+        pytest.skip("standalone mongod: transactions need a replica set")
+
+
+def _accept(db, r, row, user_id):
+    with db.client.start_session() as s:
+        s.with_transaction(lambda ss: E.accept(db, r, row["_id"], row["version"], user_id, ss))
+
+
+def test_examples_pending_for_month_filter(db, seeded):
+    seen = {d["doc_no"] for d in db[S.DOCUMENTS].find(E.base_filter(seeded, pending_for_month=True))}
     assert seen == {"B", "C"}  # AC-6.3; excluded never shown
-    rows = E.summary(db, r)
+
+
+def test_examples_summary_leaves_out_excluded(db, seeded):
+    rows = E.summary(db, seeded)
     total_docs = sum(s["docs"] for row in rows for s in row["sides"].values())
     assert total_docs == 3  # excluded left out (FR-10.11)
 
-    # Accept needs a transaction -> replica set; skip on standalone
-    if db.client.admin.command("hello").get("setName") is None:
-        pytest.skip("standalone mongod: transactions need a replica set")
-    c = db[S.DOCUMENTS].find_one({"recon_id": rid, "doc_no": "C"})
-    with db.client.start_session() as s:
-        s.with_transaction(lambda ss: E.accept(db, r, c["_id"], c["version"], "u1", ss))
+
+def test_examples_accept_moves_row_and_writes_history(db, seeded):
+    _require_replica_set(db)
+    c = db[S.DOCUMENTS].find_one({"recon_id": seeded["_id"], "doc_no": "C"})
+    _accept(db, seeded, c, "u1")
     c2 = db[S.DOCUMENTS].find_one({"_id": c["_id"]})
     assert (c2["bucket"], c2["match_type"], c2["matched_in"]) == ("matched", "accepted", 202609)
     assert db[S.HISTORY].count_documents({"doc_id": c["_id"], "action": "accept"}) == 1
+
+
+def test_examples_accept_rejects_stale_version(db, seeded):
+    _require_replica_set(db)
+    c = db[S.DOCUMENTS].find_one({"recon_id": seeded["_id"], "doc_no": "C"})
+    _accept(db, seeded, c, "u1")
     with pytest.raises(E.Conflict):  # stale version (AC-1.10)
-        with db.client.start_session() as s:
-            s.with_transaction(lambda ss: E.accept(db, r, c["_id"], c["version"], "u2", ss))
+        _accept(db, seeded, c, "u2")
