@@ -17,6 +17,13 @@ class OrderStateMachine:
     """
 
     def __init__(self, repository: OrderStateRepository | None = None) -> None:
+        """Create a state machine backed by ``repository``.
+
+        Args:
+            repository: Where order states are stored. Defaults to a fresh
+                ``InMemoryOrderStateRepository`` when omitted, so each machine
+                created without one has its own isolated, non-persistent store.
+        """
         self._repo: OrderStateRepository = (
             repository if repository is not None else InMemoryOrderStateRepository()
         )
