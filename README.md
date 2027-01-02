@@ -2,7 +2,9 @@
 
 ## Running the tests
 
-The schema tests live in `reco_schema/test_schema.py` and need Python 3.11+, `pymongo` and `pytest`:
+**Python version:** 3.11 or newer (the code uses `datetime.UTC`, added in 3.11).
+
+The schema tests live in `reco_schema/test_schema.py` and need `pymongo` and `pytest`:
 
 ```bash
 pip install pymongo pytest
