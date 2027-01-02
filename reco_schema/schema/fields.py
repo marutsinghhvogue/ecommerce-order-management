@@ -28,10 +28,22 @@ DATE = {"bsonType": "date"}
 DATE_N = {"bsonType": ["date", "null"]}
 MONEY = {"bsonType": "decimal"}
 MONEY_N = {"bsonType": ["decimal", "null"]}
-GSTIN = {"bsonType": "string", "pattern": r"^[0-9A-Z]{15}$"}
-GSTIN_N = {"bsonType": ["string", "null"]}   # PR rows can have no GSTIN (FR-3.16)
-PERIOD = {"bsonType": ["int", "long"], "minimum": 201701, "maximum": 209912}  # YYYYMM
-PERIOD_N = {"bsonType": ["int", "long", "null"]}
+GSTIN_PATTERN = r"^[0-9A-Z]{15}$"
+GSTIN = {"bsonType": "string", "pattern": GSTIN_PATTERN}
+# PR rows can have no GSTIN (FR-3.16). `pattern` applies to strings only, so null stays allowed.
+GSTIN_N = {"bsonType": ["string", "null"], "pattern": GSTIN_PATTERN}
+# Return periods are int YYYYMM from 2017-01 to 2099-12 (same bounds as before). `anyOf` over one
+# range per year also rejects month parts 00 and 13-99 (e.g. 202613). Numeric keywords
+# ignore null, so the same rule works for the nullable variant.
+PERIOD_FIRST_YEAR, PERIOD_LAST_YEAR = 2017, 2099
+_PERIOD_RANGE = {
+    "minimum": PERIOD_FIRST_YEAR * 100 + 1,
+    "maximum": PERIOD_LAST_YEAR * 100 + 12,
+    "anyOf": [{"minimum": y * 100 + 1, "maximum": y * 100 + 12}
+              for y in range(PERIOD_FIRST_YEAR, PERIOD_LAST_YEAR + 1)],
+}
+PERIOD = {"bsonType": ["int", "long"], **_PERIOD_RANGE}
+PERIOD_N = {"bsonType": ["int", "long", "null"], **_PERIOD_RANGE}
 FY = {"bsonType": "string", "pattern": r"^\d{4}-\d{2}$"}
 FY_N = {"bsonType": ["string", "null"]}
 OBJ = {"bsonType": "object"}

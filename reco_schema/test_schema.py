@@ -198,3 +198,43 @@ def test_examples_accept_rejects_stale_version(db, seeded):
     _accept(db, seeded, c, "u1")
     with pytest.raises(E.Conflict):  # stale version (AC-1.10)
         _accept(db, seeded, c, "u2")
+
+
+def test_nullable_gstin_is_checked(db):
+    rid = ObjectId()
+    bad_key = dict(doc(rid)["key"], supplier_gstin="29bbbbb0000b1z5")
+    with pytest.raises(WriteError):
+        db[S.DOCUMENTS].insert_one(doc(rid, key=bad_key))
+    db[S.DOCUMENTS].insert_one(doc(rid, no="NOGSTIN", key=dict(bad_key, supplier_gstin=None,
+                                                                 doc_no_norm="NOGSTIN")))
+
+
+@pytest.mark.parametrize("day,ok", [(0, True), (14, True), (28, True), (None, True),
+                                    (1, False), (13, False), (29, False)])
+def test_auto_refresh_day(db, day, ok):
+    r = recon(settings={"auto_refresh": {"enabled": True, "day": day}})
+    if ok:
+        db[S.RECONCILIATIONS].insert_one(r)
+    else:
+        with pytest.raises(WriteError):
+            db[S.RECONCILIATIONS].insert_one(r)
+
+
+def test_run_seq_required(db):
+    r = recon()
+    del r["run_seq"]
+    with pytest.raises(WriteError):
+        db[S.RECONCILIATIONS].insert_one(r)
+
+
+@pytest.mark.parametrize("period,ok", [(202612, True), (202601, True), (None, True),
+                                       (202613, False), (202600, False), (201612, False),
+                                       (210001, False)])
+def test_period_bounds_and_month(db, period, ok):
+    rid = ObjectId()
+    d = doc(rid, no=f"P{period}", matched_in=period)
+    if ok:
+        db[S.DOCUMENTS].insert_one(d)
+    else:
+        with pytest.raises(WriteError):
+            db[S.DOCUMENTS].insert_one(d)

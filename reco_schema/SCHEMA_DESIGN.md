@@ -1,6 +1,6 @@
 # Reconciliation Revamp (Phase 1): MongoDB schema design
 
-Source: `Reconciliation_Revamp_PRD.md` v0.4 (epic AUT-8133). Code: the `schema/` package (validators, indexes, `init_db`; one module per collection, see §1), `examples.py` (reference queries and an Accept write), `test_schema.py` (tested on MongoDB 7.0.14, single-node replica set: 12 of 12 pass).
+Source: `Reconciliation_Revamp_PRD.md` v0.4 (epic AUT-8133). Code: the `schema/` package (validators, indexes, `init_db`; one module per collection, see §1), `examples.py` (reference queries and an Accept write), `test_schema.py` (tested on MongoDB 7.0.14, single-node replica set: 28 of 28 pass).
 
 > **Status: proposal.** Nothing has been applied to any shared database. The two structural choices (separate link/group records, and result generations) are recorded as decisions that need sign-off before migration work starts.
 

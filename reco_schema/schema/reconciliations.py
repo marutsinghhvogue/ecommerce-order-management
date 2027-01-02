@@ -37,7 +37,7 @@ DN_MATCH_SETTINGS = {   # FR-2.2, FR-2.3, FR-2.11, FR-2.12 (2B, IMS only)
 RECONCILIATION_SCHEMA = {
     "bsonType": "object",
     "required": ["org_id", "recon_type", "system_name", "gstins", "financial_year",
-                 "periods", "settings", "status", "active_gen", "version",
+                 "periods", "settings", "status", "active_gen", "run_seq", "version",
                  "created_by", "created_at", "updated_at"],
     "properties": {
         "org_id": STR,
@@ -77,8 +77,9 @@ RECONCILIATION_SCHEMA = {
                     "bsonType": "object",
                     "properties": {
                         "enabled": BOOL,
-                        # 14..28 or 0 = "last day of month" (FR-11.3)
-                        "day": {"bsonType": ["int", "null"], "minimum": 0, "maximum": 28},
+                        # 14..28 or 0 = "last day of month" (FR-11.3); null = not set
+                        "day": {"bsonType": ["int", "long", "null"],
+                                "anyOf": [{"enum": [0]}, {"minimum": 14, "maximum": 28}]},
                     },
                 },
                 "note_type_swap": BOOL,           # EX-2.6

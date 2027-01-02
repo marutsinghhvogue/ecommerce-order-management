@@ -10,7 +10,7 @@ from pymongo import ASCENDING as ASC, IndexModel
 
 from .fields import OID, STR, INT, DATE, OBJ, arr
 
-RUN_MONTH_STATS = "recon_summary_cache"
+SUMMARY_CACHE = "recon_summary_cache"
 
 SUMMARY_CACHE_SCHEMA = {
     "bsonType": "object",
